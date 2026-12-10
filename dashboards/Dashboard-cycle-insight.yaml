@@ -103,7 +103,7 @@ views:
                         const score     = num(get('sensor.cycle_app_fertility_score'), 0);
                         const fertility = get('sensor.cycle_app_fertility_status');
 
-                        const ovuD      = Math.max(1, Math.min(total, total - luteal));
+                        const ovuD      = Math.max(1, Math.min(total, total - luteal + 1));
                         const fertStart = Math.max(1, ovuD - 5);
                         const fertEnd   = Math.min(total, ovuD + 1);
                         const preStart  = Math.max(1, total - 4);
