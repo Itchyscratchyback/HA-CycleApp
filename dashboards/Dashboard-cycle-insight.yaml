@@ -128,11 +128,14 @@ views:
                         };
 
                         const extStartF = Math.max(menseEnd + 1, fertStart - Math.ceil(num(get('sensor.cycle_app_cycle_length_stddev_robust'), 0)));
+                        // Deviation day(s) right after the period are drawn as part of the period segment
+                        const merge = extStartF === menseEnd + 1 && fertStart > extStartF;
+                        const periodEnd = merge ? fertStart - 1 : menseEnd;
                         // Segments, later ones draw on top of earlier ones
                         const seg = [
                           { a: 1, b: total, c: '#2d2438' },
-                          { a: 1, b: menseEnd, c: 'url(#cr-period)' },
-                          { a: menseEnd + 1, b: Math.max(menseEnd + 1, extStartF - 1), c: 'url(#cr-follicular)' },
+                          { a: 1, b: periodEnd, c: 'url(#cr-period)' },
+                          { a: menseEnd + 1, b: extStartF - 1, c: 'url(#cr-follicular)' },
                           { a: fertEnd + 1, b: Math.max(fertEnd + 1, preStart - 1), c: 'url(#cr-luteal)' },
                           { a: preStart, b: total, c: 'url(#cr-pre)' }
                         ].filter(s => s.a <= s.b && s.a <= total)
@@ -163,14 +166,15 @@ views:
                         };
                         const trackRGB = [45, 36, 56]; // ring background; slices are opaque pre-blended colours so overlaps never show stripes
                         const fertColor = (p, op) => {
-                          const t0 = p >= fertStart ? 1 : Math.max(0, (p - extStart) / (fertStart - extStart));
+                          const t0 = merge ? Math.min(1, Math.max(0, p - fertStart)) : (p >= fertStart ? 1 : Math.max(0, (p - extStart) / (fertStart - extStart)));
                           const t = t0 * t0 * (3 - 2 * t0); // 0 = full period colour, 1 = fertile colour at its score opacity
                           return 'rgb(' + fertRGB.map((v, i) => { const f = trackRGB[i] + (v - trackRGB[i]) * op; return Math.round(periodRGB[i] + (f - periodRGB[i]) * t); }).join(',') + ')';
                         };
                         let fert = '';
-                        const nSlices = (fertEnd - extStart + 1) * fertSteps;
+                        const s0 = merge ? fertStart : extStart;
+                        const nSlices = (fertEnd - s0 + 1) * fertSteps;
                         for (let j = 0; j < nSlices; j++) {
-                          const p0 = extStart + j / fertSteps, p1 = extStart + (j + 1) / fertSteps;
+                          const p0 = s0 + j / fertSteps, p1 = s0 + (j + 1) / fertSteps;
                           const a1 = ang(p0) + (j === 0 ? 0.8 : 0);
                           const a2 = ang(p1) - (j === nSlices - 1 ? 0.8 : -0.25); // small overlap hides seams
                           const [x1, y1] = pt(a1, r), [x2, y2] = pt(a2, r);
