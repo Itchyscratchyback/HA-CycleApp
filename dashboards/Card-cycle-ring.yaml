@@ -116,14 +116,14 @@ custom_fields:
         };
 
         const extStartF = Math.max(menseEnd + 1, fertStart - Math.ceil(num(get('sensor.cycle_app_cycle_length_stddev_robust'), 0)));
-        // Deviation day(s) right after the period are drawn as part of the period segment
-        const merge = extStartF === menseEnd + 1 && fertStart > extStartF;
-        const periodEnd = merge ? fertStart - 1 : menseEnd;
+        // No separate deviation/follicular gap: the fertile section starts right after the period and blends from its colour
+        const merge = fertStart > menseEnd + 1 && fertStart - menseEnd - 1 <= Math.ceil(num(get('sensor.cycle_app_cycle_length_stddev_robust'), 0)) + 1;
+        const periodEnd = menseEnd;
         // Segments, later ones draw on top of earlier ones
         const seg = [
           { a: 1, b: total, c: '#2d2438' },
           { a: 1, b: periodEnd, c: 'url(#cr-period)' },
-          { a: menseEnd + 1, b: extStartF - 1, c: 'url(#cr-follicular)' },
+          { a: menseEnd + 1, b: merge ? 0 : extStartF - 1, c: 'url(#cr-follicular)' },
           { a: fertEnd + 1, b: Math.max(fertEnd + 1, preStart - 1), c: 'url(#cr-luteal)' },
           { a: preStart, b: total, c: 'url(#cr-pre)' }
         ].filter(s => s.a <= s.b && s.a <= total)
@@ -154,12 +154,12 @@ custom_fields:
         };
         const trackRGB = [45, 36, 56]; // ring background; slices are opaque pre-blended colours so overlaps never show stripes
         const fertColor = (p, op) => {
-          const t0 = merge ? Math.min(1, Math.max(0, p - fertStart)) : (p >= fertStart ? 1 : Math.max(0, (p - extStart) / (fertStart - extStart)));
+          const t0 = merge ? Math.min(1, Math.max(0, (p - (menseEnd + 1)) / (fertStart - menseEnd))) : (p >= fertStart ? 1 : Math.max(0, (p - extStart) / (fertStart - extStart)));
           const t = t0 * t0 * (3 - 2 * t0); // 0 = full period colour, 1 = fertile colour at its score opacity
           return 'rgb(' + fertRGB.map((v, i) => { const f = trackRGB[i] + (v - trackRGB[i]) * op; return Math.round(periodRGB[i] + (f - periodRGB[i]) * t); }).join(',') + ')';
         };
         let fert = '';
-        const s0 = merge ? fertStart : extStart;
+        const s0 = merge ? menseEnd + 1 : extStart;
         const nSlices = (fertEnd - s0 + 1) * fertSteps;
         for (let j = 0; j < nSlices; j++) {
           const p0 = s0 + j / fertSteps, p1 = s0 + (j + 1) / fertSteps;
