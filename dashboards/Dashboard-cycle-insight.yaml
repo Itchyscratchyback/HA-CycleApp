@@ -297,18 +297,9 @@ views:
                 color: '#ff4966'
                 tap_action:
                   action: more-info
-                secondary: |2-
-                    {% set s = states('sensor.cycle_app_days_to_ovulation') %}
-                    {% if s not in ['unknown','unavailable','', none] %}
-                      {% set v = s | float(999) %}
-                      {% if v > -5 %}
-                        {{ v }} Day
-                      {% else %}
-                        {{ states('sensor.cycle_app_days_to_next_ovulation_date') }}
-                      {% endif %}
-                    {% else %}
-                      {{ states('sensor.cycle_app_days_to_next_ovulation_date') }}
-                    {% endif %}
+                secondary: |-
+                  {% set t = states('sensor.cycle_app_time_to_ovulation') %}
+                  {{ t if t not in ['unknown','unavailable',''] else states('sensor.cycle_app_days_to_next_ovulation_date') ~ ' Day' }}
                 entity: sensor.cycle_app_predicted_ovulation_date
               - type: custom:mushroom-template-card
                 primary: Days to Creampie

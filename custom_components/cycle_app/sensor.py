@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime, time, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from typing import Any, Callable
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, NOT_SELECTED
@@ -167,6 +168,52 @@ class DaysSinceIntercourse(CycleEntity, SensorEntity):
         return int((dt_util.utcnow().timestamp() - points[-1]["x"] / 1000) / 86400)
 
 
+class TimeToOvulation(CycleEntity, SensorEntity):
+    """Precise countdown to the ovulation marker (middle of the ovulation day).
+
+    From 24 h on it counts in quarter days (3 days, 1.75 days, 1.25 days), below that in hours.
+    """
+
+    _attr_icon = "mdi:timer-sand"
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_track_time_interval(
+                self.hass, lambda _now: self.async_write_ha_state(), timedelta(minutes=10)
+            )
+        )
+
+    def _hours(self) -> float | None:
+        now = dt_util.now()
+        for target in (self.manager.stats.ovulation, self.manager.stats.next_ovulation):
+            if not target:
+                continue
+            moment = datetime.combine(target, time(12, 0), tzinfo=now.tzinfo)
+            hours = (moment - now).total_seconds() / 3600
+            if hours > 0:
+                return hours
+        return None
+
+    @property
+    def native_value(self) -> str | None:
+        hours = self._hours()
+        if hours is None:
+            return None
+        if hours < 24:
+            return f"{max(1, round(hours))} h"
+        days = round(hours / 24 * 4) / 4
+        text = f"{days:.2f}".rstrip("0").rstrip(".")
+        return f"{text} days"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        hours = self._hours()
+        return {
+            "hours": None if hours is None else round(hours, 1),
+            "days": None if hours is None else round(hours / 24, 2),
+        }
+
 class PointsSensor(CycleEntity, SensorEntity):
     """Running total of points of one kind, with the dated entries as attributes."""
 
@@ -205,6 +252,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         IntercourseCountCurrentCycle(manager, entry, "Intercourse Count Current Cycle", "intercourse_count_current_cycle"),
         IntercourseCountFertileWindow(manager, entry, "Intercourse Count Fertile Window", "intercourse_count_fertile_window"),
         DaysSinceIntercourse(manager, entry, "Days Since Intercourse", "days_since_intercourse"),
+        TimeToOvulation(manager, entry, "Time To Ovulation", "time_to_ovulation"),
         PointsSensor(manager, entry, "Bamboo Score", "bamboo_score", "bamboo", "mdi:bamboo"),
         PointsSensor(manager, entry, "Viking Points", "viking_points", "viking", "mdi:sail-boat"),
         PointsSensor(manager, entry, "Rabbit Score", "rabbit_score", "rabbit", "mdi:rabbit"),
