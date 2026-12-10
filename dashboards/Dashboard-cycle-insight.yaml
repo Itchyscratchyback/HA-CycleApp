@@ -303,14 +303,9 @@ views:
                 entity: sensor.cycle_app_predicted_ovulation_date
               - type: custom:mushroom-template-card
                 primary: Days to Creampie
-                secondary: >
-                  {% set v = states('sensor.cycle_app_days_to_pre_period') %} {%
-                  if v in ['unknown','unavailable','', None] %}
-                    —
-                  {% else %}
-                    {% set n = v | int(999) %}
-                    {% if n <= 0 %} Now {% else %} {{ n }} {% endif %}
-                  {% endif %}
+                secondary: |-
+                  {% set t = states('sensor.cycle_app_time_to_pre_period') %}
+                  {{ t if t not in ['unknown','unavailable',''] else 'Now' }}
                 icon: mdi:liquid-spot
                 features_position: bottom
                 vertical: true
@@ -330,10 +325,10 @@ views:
                 hold_action:
                   action: none
                 entity: sensor.cycle_app_predicted_next_period_date
-                secondary: |
-                  {{ states('sensor.cycle_app_days_to_next_period') if
-                     states('sensor.cycle_app_days_to_next_period') not in
-                     ['unknown','unavailable',''] else '—' }}
+                secondary: |-
+                  {% set t = states('sensor.cycle_app_time_to_next_period') %}
+                  {% set d = states('sensor.cycle_app_days_to_next_period') %}
+                  {{ t if t not in ['unknown','unavailable',''] else (d ~ ' Day' if d not in ['unknown','unavailable',''] else '—') }}
           - type: custom:button-card
             entity: sensor.cycle_app_cycle_lengths_calculated
             show_icon: false
