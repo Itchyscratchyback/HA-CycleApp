@@ -151,8 +151,9 @@ custom_fields:
         };
         const trackRGB = [45, 36, 56]; // ring background; slices are opaque pre-blended colours so overlaps never show stripes
         const fertColor = (p, op) => {
-          const t = p >= fertStart ? 1 : Math.max(0, (p - extStart) / (fertStart - extStart));
-          return 'rgb(' + fertRGB.map((v, i) => { const col = periodRGB[i] + (v - periodRGB[i]) * t; return Math.round(trackRGB[i] + (col - trackRGB[i]) * op); }).join(',') + ')';
+          const t0 = p >= fertStart ? 1 : Math.max(0, (p - extStart) / (fertStart - extStart));
+          const t = t0 * t0 * (3 - 2 * t0); // 0 = full period colour, 1 = fertile colour at its score opacity
+          return 'rgb(' + fertRGB.map((v, i) => { const f = trackRGB[i] + (v - trackRGB[i]) * op; return Math.round(periodRGB[i] + (f - periodRGB[i]) * t); }).join(',') + ')';
         };
         let fert = '';
         const nSlices = (fertEnd - extStart + 1) * fertSteps;
