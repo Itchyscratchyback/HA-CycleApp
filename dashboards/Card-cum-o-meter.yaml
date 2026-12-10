@@ -1,0 +1,70 @@
+# Requires button-card (HACS). Add via Edit > Add card > Manual.
+# Cum-o-Meter: estimated ml from every logged intercourse.
+# The estimate is playful, not medical: 2-5 ml per entry, based on rest time since the previous intercourse (60%)
+# and closeness to ovulation (40%). The big number is the estimated total for the current calendar year.
+type: custom:button-card
+triggers_update: all
+show_icon: false
+show_state: false
+show_name: false
+variables:
+  # Leave empty to auto-detect (works with area prefixes such as sensor.bedroom_cycle_app_cum_o_meter).
+  sensor_id: ''
+  label: CUM-O-METER
+  accent: '#7dd3fc'
+  background: '#1c1226'
+  text_color: '#d9cfe6'
+  beaker_max_ml: 400   # yearly ml that counts as a completely full beaker
+  years_shown: 3
+styles:
+  card:
+    - background: '[[[ return variables.background; ]]]'
+    - border-radius: 16px
+    - padding: 12px
+    - box-shadow: none
+  grid:
+    - grid-template-areas: '"pts"'
+    - grid-template-columns: 1fr
+custom_fields:
+  pts: |
+    [[[
+      const id = variables.sensor_id || Object.keys(states).find(k => /^sensor\..*cum_o_meter$/.test(k));
+      const ent = states[id];
+      if (!ent) return `<div style="color:${variables.text_color};font-size:12px">Sensor *_cum_o_meter not found - update Cycle App and restart HA</div>`;
+      const a = ent.attributes || {};
+      const total = parseFloat(ent.state) || 0;
+      const byYear = a.by_year || {}, byMonth = a.by_month || {};
+      const now = new Date();
+      const yr = String(now.getFullYear());
+      const mo = yr + '-' + String(now.getMonth() + 1).padStart(2, '0');
+      const tc = variables.text_color, ac = variables.accent;
+      const fill = Math.max(0.04, Math.min(1, total / variables.beaker_max_ml));
+      const top = 8 + (1 - fill) * 52;
+      const years = Object.keys(byYear).sort().reverse().slice(0, variables.years_shown)
+        .map(y => `<span style="margin-right:10px">${y}: <b>${Number(byYear[y]).toFixed(0)}</b> ml</span>`).join('');
+      const fmt = v => Number(v || 0).toFixed(1);
+      const beaker = `
+        <svg viewBox="0 0 60 76" width="64" height="76">
+          <defs><clipPath id="bk"><path d="M14 6 H46 V62 Q46 70 38 70 H22 Q14 70 14 62 Z"/></clipPath></defs>
+          <g clip-path="url(#bk)">
+            <rect x="10" y="${top.toFixed(1)}" width="40" height="70" fill="${ac}" opacity=".85"/>
+            <path d="M10 ${top.toFixed(1)} q5 -3 10 0 t10 0 t10 0 t10 0" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.5">
+              <animateTransform attributeName="transform" type="translate" values="0 0;-10 0;0 0" dur="3s" repeatCount="indefinite"/>
+            </path>
+            <circle cx="24" cy="62" r="1.5" fill="#fff" opacity=".6"><animate attributeName="cy" values="64;${(top + 3).toFixed(1)}" dur="2.4s" repeatCount="indefinite"/></circle>
+            <circle cx="36" cy="64" r="1" fill="#fff" opacity=".6"><animate attributeName="cy" values="66;${(top + 3).toFixed(1)}" dur="3.1s" repeatCount="indefinite"/></circle>
+          </g>
+          <path d="M12 6 H48 M14 6 V62 Q14 70 22 70 H38 Q46 70 46 62 V6" fill="none" stroke="${tc}" stroke-width="2" stroke-linecap="round"/>
+          <path d="M14 20 h6 M14 32 h9 M14 44 h6 M14 56 h9" stroke="${tc}" stroke-width="1.2" opacity=".7"/>
+        </svg>`;
+      return `
+      <div style="display:flex;align-items:center;gap:16px;color:${tc}">
+        ${beaker}
+        <div style="flex:1">
+          <div style="font-size:11px;letter-spacing:3px;opacity:.75">${variables.label}</div>
+          <div style="font-size:34px;font-weight:700;color:${ac};line-height:1.1">${fmt(total)} <span style="font-size:16px">ml</span></div>
+          <div style="font-size:12px">This month <b>${fmt(byMonth[mo])}</b> ml &middot; ${a.count || 0} entries &middot; avg <b>${a.average_ml || 0}</b> ml</div>
+          <div style="font-size:11px;opacity:.7;margin-top:2px">${years}</div>
+        </div>
+      </div>`;
+    ]]]

@@ -231,6 +231,30 @@ class CycleManager:
     def points_of(self, kind: str) -> list[str]:
         return sorted(p["date"] for p in self.point_log if p.get("kind") == kind)
 
+    def volume_entries(self, creampie_only: bool) -> list[dict[str, Any]]:
+        """Estimated ml per logged intercourse as [{"date", "ml"}] (rest time uses all intercourses)."""
+        ov_day = max(1, self.stats.preferred_length - self.luteal)
+        rows = sorted(
+            (r for r in self.intercourse if str(r.get("timestamp", ""))[:10]),
+            key=lambda r: str(r.get("timestamp", "")),
+        )
+        out: list[dict[str, Any]] = []
+        prev: datetime | None = None
+        for r in rows:
+            try:
+                ts = datetime.strptime(str(r["timestamp"])[:19], "%Y-%m-%dT%H:%M:%S")
+            except (ValueError, KeyError):
+                continue
+            hours = None if prev is None else (ts - prev).total_seconds() / 3600
+            prev = ts
+            if creampie_only and r.get("intercourse_creampie") not in ("Yes", "Partially"):
+                continue
+            try:
+                cd = int(r.get("cycle_day", 0))
+            except (TypeError, ValueError):
+                cd = 0
+            out.append({"date": ts.date().isoformat(), "ml": engine.ejaculate_ml(hours, cd, ov_day)})
+        return out
     @property
     def points(self) -> list[dict[str, int]]:
         return engine.intercourse_points(self.intercourse)

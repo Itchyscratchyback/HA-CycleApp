@@ -273,3 +273,20 @@ def intercourse_points(records: list[dict[str, Any]]) -> list[dict[str, int]]:
         points.append({"x": int(stamp.timestamp() * 1000), "y": day})
     points.sort(key=lambda p: p["x"])
     return points
+
+
+def ejaculate_ml(hours_since_prev: float | None, cycle_day: int, ovulation_day: int) -> float:
+    """Playful volume estimate in ml, always between 2 and 5.
+
+    60% rest time since the previous intercourse (saturates after ~4 days),
+    40% closeness to ovulation (bell curve, +/- 3 days).
+    """
+    if hours_since_prev is None:
+        rest = 0.5
+    else:
+        rest = 1 - math.exp(-max(0.0, hours_since_prev) / 72)
+    if cycle_day and cycle_day > 0:
+        near = math.exp(-((cycle_day - ovulation_day) ** 2) / (2 * 3**2))
+    else:
+        near = 0.5
+    return round(max(2.0, min(5.0, 2 + 3 * (0.6 * rest + 0.4 * near))), 2)

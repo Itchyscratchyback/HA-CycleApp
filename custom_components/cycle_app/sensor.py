@@ -220,6 +220,41 @@ class TimeToEvent(CycleEntity, SensorEntity):
             "days": None if hours is None else round(hours / 24, 2),
         }
 
+class VolumeSensor(CycleEntity, SensorEntity):
+    """Estimated ml for the current year; per-year/month totals as attributes."""
+
+    _attr_native_unit_of_measurement = "ml"
+    _unrecorded_attributes = frozenset({"entries"})
+
+    def __init__(self, manager, entry, name: str, unique_id: str, creampie_only: bool, icon: str) -> None:
+        super().__init__(manager, entry, name, unique_id)
+        self._creampie_only = creampie_only
+        self._attr_icon = icon
+
+    @property
+    def native_value(self) -> float:
+        year = str(dt_util.now().year)
+        rows = self.manager.volume_entries(self._creampie_only)
+        return round(sum(r["ml"] for r in rows if r["date"][:4] == year), 1)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        rows = self.manager.volume_entries(self._creampie_only)
+        by_year: dict[str, float] = {}
+        by_month: dict[str, float] = {}
+        for r in rows:
+            by_year[r["date"][:4]] = round(by_year.get(r["date"][:4], 0) + r["ml"], 1)
+            by_month[r["date"][:7]] = round(by_month.get(r["date"][:7], 0) + r["ml"], 1)
+        return {
+            "count": len(rows),
+            "total_all_time": round(sum(r["ml"] for r in rows), 1),
+            "average_ml": round(sum(r["ml"] for r in rows) / len(rows), 2) if rows else 0,
+            "last_ml": rows[-1]["ml"] if rows else 0,
+            "by_year": by_year,
+            "by_month": by_month,
+            "entries": rows[-50:],
+        }
+
 class PointsSensor(CycleEntity, SensorEntity):
     """Running total of points of one kind, with the dated entries as attributes."""
 
@@ -261,6 +296,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         TimeToEvent(manager, entry, "Time To Ovulation", "time_to_ovulation", ("ovulation", "next_ovulation"), time(12, 0)),
         TimeToEvent(manager, entry, "Time To Next Period", "time_to_next_period", ("next_period",), time(0, 0)),
         TimeToEvent(manager, entry, "Time To Pre Period", "time_to_pre_period", ("pre_period",), time(0, 0)),
+        VolumeSensor(manager, entry, "Pie-o-Meter", "pie_o_meter", True, "mdi:beaker"),
+        VolumeSensor(manager, entry, "Cum-o-Meter", "cum_o_meter", False, "mdi:beaker-outline"),
         PointsSensor(manager, entry, "Bamboo Score", "bamboo_score", "bamboo", "mdi:bamboo"),
         PointsSensor(manager, entry, "Viking Points", "viking_points", "viking", "mdi:sail-boat"),
         PointsSensor(manager, entry, "Rabbit Score", "rabbit_score", "rabbit", "mdi:rabbit"),
