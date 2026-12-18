@@ -88,6 +88,8 @@ class CycleManager:
         self.periods: list[date] = []
         self.luteal: int = DEFAULT_LUTEAL_LENGTH
         self.intercourse: list[dict[str, Any]] = []
+        # Solo sessions: [{"timestamp": ISO}]; kept apart so they never count as intercourse or earn points.
+        self.solo: list[dict[str, Any]] = []
         # Point history: [{"kind": "bamboo"|"viking", "date": "YYYY-MM-DD"}], one entry = 1 point.
         self.point_log: list[dict[str, str]] = []
         self.selections: dict[str, str] = {key: NOT_SELECTED for key in SELECTS}
@@ -107,6 +109,7 @@ class CycleManager:
             )
             self.luteal = int(data.get("luteal", DEFAULT_LUTEAL_LENGTH))
             self.intercourse = list(data.get("intercourse", []))
+            self.solo = list(data.get("solo", []))
             if "points" in data:
                 self.point_log = list(data["points"])
             else:
@@ -138,6 +141,7 @@ class CycleManager:
                 "periods": [d.isoformat() for d in self.periods],
                 "luteal": self.luteal,
                 "intercourse": self.intercourse,
+                "solo": self.solo,
                 "points": self.point_log,
             }
         )
@@ -231,30 +235,58 @@ class CycleManager:
     def points_of(self, kind: str) -> list[str]:
         return sorted(p["date"] for p in self.point_log if p.get("kind") == kind)
 
-    def volume_entries(self, creampie_only: bool) -> list[dict[str, Any]]:
-        """Estimated ml per logged intercourse as [{"date", "ml"}] (rest time uses all intercourses)."""
+    def _events(self) -> list[tuple[datetime, bool, dict[str, Any]]]:
+        """Every ejaculation moment (intercourse and solo) as (time, is_solo, record), oldest first."""
+        events: list[tuple[datetime, bool, dict[str, Any]]] = []
+        for solo, rows in ((False, self.intercourse), (True, self.solo)):
+            for r in rows:
+                try:
+                    ts = datetime.strptime(str(r["timestamp"])[:19], "%Y-%m-%dT%H:%M:%S")
+                except (ValueError, KeyError):
+                    continue
+                events.append((ts, solo, r))
+        events.sort(key=lambda e: e[0])
+        return events
+
+    def volume_entries(self, mode: str) -> list[dict[str, Any]]:
+        """Estimated ml per event as [{"date", "ml"}]; mode is "creampie", "all" or "solo".
+
+        Rest time always counts from the previous event of any kind.
+        """
         ov_day = max(1, self.stats.preferred_length - self.luteal)
-        rows = sorted(
-            (r for r in self.intercourse if str(r.get("timestamp", ""))[:10]),
-            key=lambda r: str(r.get("timestamp", "")),
-        )
         out: list[dict[str, Any]] = []
         prev: datetime | None = None
-        for r in rows:
-            try:
-                ts = datetime.strptime(str(r["timestamp"])[:19], "%Y-%m-%dT%H:%M:%S")
-            except (ValueError, KeyError):
-                continue
+        for ts, solo, r in self._events():
             hours = None if prev is None else (ts - prev).total_seconds() / 3600
             prev = ts
-            if creampie_only and r.get("intercourse_creampie") not in ("Yes", "Partially"):
-                continue
-            try:
-                cd = int(r.get("cycle_day", 0))
-            except (TypeError, ValueError):
+            if mode == "solo":
+                if not solo:
+                    continue
                 cd = 0
+            else:
+                if solo:
+                    continue
+                if mode == "creampie" and r.get("intercourse_creampie") not in ("Yes", "Partially"):
+                    continue
+                try:
+                    cd = int(r.get("cycle_day", 0))
+                except (TypeError, ValueError):
+                    cd = 0
             out.append({"date": ts.date().isoformat(), "ml": engine.ejaculate_ml(hours, cd, ov_day)})
         return out
+
+    def hours_since_last_event(self) -> float | None:
+        events = self._events()
+        if not events:
+            return None
+        now = dt_util.now().replace(tzinfo=None)
+        return max(0.0, (now - events[-1][0]).total_seconds() / 3600)
+
+    def next_load_ml(self) -> float:
+        """Probable size of the next load, based on rest time and the current cycle day."""
+        ov_day = max(1, self.stats.preferred_length - self.luteal)
+        return engine.ejaculate_ml(self.hours_since_last_event(), self.stats.cycle_day, ov_day)
+
     @property
     def points(self) -> list[dict[str, int]]:
         return engine.intercourse_points(self.intercourse)
@@ -293,6 +325,13 @@ class CycleManager:
         past = [d for d in self.periods if d <= when_day]
         cycle_day = engine.compute(past, self.luteal, when_day).cycle_day if past else 0
         kind = sel["intercourse_type"]
+        if kind == "MSolo":
+            self.solo.append({"timestamp": when.strftime("%Y-%m-%dT%H:%M:%S")})
+            self.solo.sort(key=lambda r: str(r.get("timestamp", "")))
+            self.selections = {key: NOT_SELECTED for key in SELECTS}
+            self.log_time = None
+            await self._async_changed()
+            return
         raw = sel["intercourse_raw"]
         needs_creampie = raw in ("Yes", "Partially")
         needs_ending = kind == "F2M" and sel["intercourse_subtype1"] == "Blowjob"
@@ -328,7 +367,13 @@ class CycleManager:
 
     async def async_remove_last_intercourse(self) -> None:
         """Remove only the most recent logged entry (and its Viking point)."""
-        if not self.intercourse:
+        last_inter = str(self.intercourse[-1].get("timestamp", "")) if self.intercourse else ""
+        last_solo = str(self.solo[-1].get("timestamp", "")) if self.solo else ""
+        if not last_inter and not last_solo:
+            return
+        if last_solo > last_inter:
+            self.solo.pop()
+            await self._async_changed()
             return
         last = self.intercourse.pop()
         day = str(last.get("timestamp", ""))[:10]

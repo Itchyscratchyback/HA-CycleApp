@@ -26,11 +26,11 @@ NOT_SELECTED = "Not selected"
 SELECTS = {
     "intercourse_type": (
         "Intercourse Type",
-        [NOT_SELECTED, "Together", "F2M", "M2F"],
+        [NOT_SELECTED, "Together", "F2M", "M2F", "MSolo"],
     ),
     "intercourse_subtype1": (
         "Intercourse How",
-        [NOT_SELECTED, "Blowjob", "Handjob", "Creamfilljob", "Oystercleaning", "Bodyshot"],
+        [NOT_SELECTED, "PIV", "Blowjob", "Handjob", "Creamfilljob", "Oystercleaning", "Bodyshot"],
     ),
     "intercourse_subtype2": (
         "Intercourse Execution",

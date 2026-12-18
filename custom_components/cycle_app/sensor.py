@@ -226,20 +226,20 @@ class VolumeSensor(CycleEntity, SensorEntity):
     _attr_native_unit_of_measurement = "ml"
     _unrecorded_attributes = frozenset({"entries"})
 
-    def __init__(self, manager, entry, name: str, unique_id: str, creampie_only: bool, icon: str) -> None:
+    def __init__(self, manager, entry, name: str, unique_id: str, mode: str, icon: str) -> None:
         super().__init__(manager, entry, name, unique_id)
-        self._creampie_only = creampie_only
+        self._mode = mode
         self._attr_icon = icon
 
     @property
     def native_value(self) -> float:
         year = str(dt_util.now().year)
-        rows = self.manager.volume_entries(self._creampie_only)
+        rows = self.manager.volume_entries(self._mode)
         return round(sum(r["ml"] for r in rows if r["date"][:4] == year), 1)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        rows = self.manager.volume_entries(self._creampie_only)
+        rows = self.manager.volume_entries(self._mode)
         by_year: dict[str, float] = {}
         by_month: dict[str, float] = {}
         for r in rows:
@@ -254,6 +254,36 @@ class VolumeSensor(CycleEntity, SensorEntity):
             "by_month": by_month,
             "entries": rows[-50:],
         }
+
+class PotentSensor(CycleEntity, SensorEntity):
+    """Probable size of the next load in ml (2-5), growing with rest time."""
+
+    _attr_native_unit_of_measurement = "ml"
+    _attr_icon = "mdi:water-percent"
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_track_time_interval(
+                self.hass, lambda _now: self.async_write_ha_state(), timedelta(minutes=10)
+            )
+        )
+
+    @property
+    def native_value(self) -> float:
+        return round(self.manager.next_load_ml(), 2)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        ml = self.manager.next_load_ml()
+        hours = self.manager.hours_since_last_event()
+        level = "Overflowing" if ml >= 4.5 else "Loaded" if ml >= 3.5 else "Filling" if ml >= 2.75 else "Recharging"
+        return {
+            "percent": round((ml - 2) / 3 * 100),
+            "level": level,
+            "hours_since_last": None if hours is None else round(hours, 1),
+        }
+
 
 class PointsSensor(CycleEntity, SensorEntity):
     """Running total of points of one kind, with the dated entries as attributes."""
@@ -296,8 +326,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         TimeToEvent(manager, entry, "Time To Ovulation", "time_to_ovulation", ("ovulation", "next_ovulation"), time(12, 0)),
         TimeToEvent(manager, entry, "Time To Next Period", "time_to_next_period", ("next_period",), time(0, 0)),
         TimeToEvent(manager, entry, "Time To Pre Period", "time_to_pre_period", ("pre_period",), time(0, 0)),
-        VolumeSensor(manager, entry, "Pie-o-Meter", "pie_o_meter", True, "mdi:beaker"),
-        VolumeSensor(manager, entry, "Cum-o-Meter", "cum_o_meter", False, "mdi:beaker-outline"),
+        VolumeSensor(manager, entry, "Pie-o-Meter", "pie_o_meter", "creampie", "mdi:beaker"),
+        VolumeSensor(manager, entry, "Cum-o-Meter", "cum_o_meter", "all", "mdi:beaker-outline"),
+        VolumeSensor(manager, entry, "Solo-o-Meter", "solo_o_meter", "solo", "mdi:hand-back-right"),
+        PotentSensor(manager, entry, "Potent-o-Meter", "potent_o_meter"),
         PointsSensor(manager, entry, "Bamboo Score", "bamboo_score", "bamboo", "mdi:bamboo"),
         PointsSensor(manager, entry, "Viking Points", "viking_points", "viking", "mdi:sail-boat"),
         PointsSensor(manager, entry, "Rabbit Score", "rabbit_score", "rabbit", "mdi:rabbit"),

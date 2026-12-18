@@ -1,0 +1,81 @@
+# Requires button-card (HACS). Add via Edit > Add card > Manual.
+# Potent-o-Meter: probable size of the next load (2-5 ml) from sensor.*_potent_o_meter.
+# Playful estimate, not medical: it grows with the rest time since the last ejaculation (intercourse or MSolo)
+# and with closeness to ovulation.
+type: custom:button-card
+triggers_update: all
+show_icon: false
+show_state: false
+show_name: false
+variables:
+  # Leave empty to auto-detect (works with area prefixes such as sensor.bedroom_cycle_app_potent_o_meter).
+  sensor_id: ''
+  label: POTENT-O-METER
+  background: '#1c1226'
+  text_color: '#d9cfe6'
+  color_low: '#7dd3fc'
+  color_high: '#fff7ed'
+  tube: '#3a2f46'
+styles:
+  card:
+    - background: '[[[ return variables.background; ]]]'
+    - border-radius: 16px
+    - padding: 12px
+    - box-shadow: none
+  grid:
+    - grid-template-areas: '"pts"'
+    - grid-template-columns: 1fr
+custom_fields:
+  pts: |
+    [[[
+      const id = variables.sensor_id || Object.keys(states).find(k => /^sensor\..*potent_o_meter$/.test(k));
+      const ent = states[id];
+      if (!ent) return `<div style="color:${variables.text_color};font-size:12px">Sensor *_potent_o_meter not found - update Cycle App and restart HA</div>`;
+      const a = ent.attributes || {};
+      const ml = Math.max(0, Math.min(5, parseFloat(ent.state) || 0));
+      const tc = variables.text_color;
+      const W = 260, H = 44, x0 = 10, x1 = 230, y = 10, h = 24;
+      const fillW = (x1 - x0) * ml / 5;
+      const pct = a.percent == null ? Math.round((ml - 2) / 3 * 100) : a.percent;
+      const hrs = a.hours_since_last;
+      const rest = hrs == null ? 'no history yet' : (hrs < 48 ? Math.round(hrs) + ' h' : (hrs / 24).toFixed(1) + ' days') + ' since last';
+      const ticks = [0, 1, 2, 3, 4, 5].map(v => {
+        const x = x0 + (x1 - x0) * v / 5;
+        return `<line x1="${x}" y1="${y + h}" x2="${x}" y2="${y + h + 5}" stroke="${tc}" stroke-opacity=".6"/>
+                <text x="${x}" y="${y + h + 15}" font-size="8" text-anchor="middle" fill="${tc}" opacity=".7">${v}</text>`;
+      }).join('');
+      // droplets at the tip speed up with the load size
+      const dur = (3.2 - ml * 0.45).toFixed(2);
+      const drops = [0, 1, 2].map(i => `
+        <circle cx="${x1 + 8}" cy="${y + h / 2}" r="2.4" fill="${variables.color_high}" opacity="0">
+          <animate attributeName="cx" values="${x1 + 4};${x1 + 22}" dur="${dur}s" begin="${(i * dur / 3).toFixed(2)}s" repeatCount="indefinite"/>
+          <animate attributeName="cy" values="${y + h / 2};${y + h / 2 + 12 + i * 3}" dur="${dur}s" begin="${(i * dur / 3).toFixed(2)}s" repeatCount="indefinite"/>
+          <animate attributeName="opacity" values="0;.9;0" dur="${dur}s" begin="${(i * dur / 3).toFixed(2)}s" repeatCount="indefinite"/>
+        </circle>`).join('');
+      const bar = `
+        <svg viewBox="0 0 ${W} ${H + 16}" width="100%" style="max-width:340px">
+          <defs>
+            <linearGradient id="pm-fill" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${variables.color_low}"/><stop offset="1" stop-color="${variables.color_high}"/></linearGradient>
+            <clipPath id="pm-clip"><rect x="${x0}" y="${y}" width="${x1 - x0}" height="${h}" rx="${h / 2}"/></clipPath>
+          </defs>
+          <rect x="${x0}" y="${y}" width="${x1 - x0}" height="${h}" rx="${h / 2}" fill="${variables.tube}"/>
+          <g clip-path="url(#pm-clip)">
+            <rect x="${x0}" y="${y}" width="${fillW.toFixed(1)}" height="${h}" fill="url(#pm-fill)">
+              <animate attributeName="opacity" values=".8;1;.8" dur="2.6s" repeatCount="indefinite"/>
+            </rect>
+            <path d="M${x0} ${y + 6} h${(x1 - x0)}" stroke="#fff" stroke-opacity=".25" stroke-width="3"/>
+          </g>
+          <rect x="${x0}" y="${y}" width="${x1 - x0}" height="${h}" rx="${h / 2}" fill="none" stroke="${tc}" stroke-opacity=".7" stroke-width="1.5"/>
+          ${ticks}${drops}
+        </svg>`;
+      return `
+      <div style="color:${tc}">
+        <div style="font-size:11px;letter-spacing:3px;opacity:.75">${variables.label}</div>
+        <div style="display:flex;align-items:baseline;gap:10px">
+          <div style="font-size:34px;font-weight:700;color:${variables.color_low};line-height:1.1">${ml.toFixed(1)} <span style="font-size:16px">ml</span></div>
+          <div style="font-size:14px;font-weight:600">${a.level || ''} &middot; ${pct}%</div>
+        </div>
+        ${bar}
+        <div style="font-size:12px;opacity:.8">Next load estimate &middot; ${rest}</div>
+      </div>`;
+    ]]]

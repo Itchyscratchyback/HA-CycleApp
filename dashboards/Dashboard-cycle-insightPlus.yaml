@@ -864,6 +864,8 @@ views:
                     state_not: Together
                   - entity: select.cycle_app_intercourse_type
                     state_not: Not selected
+                  - entity: select.cycle_app_intercourse_type
+                    state_not: MSolo
                 row:
                   entity: select.cycle_app_intercourse_how
                   name: How
@@ -876,14 +878,26 @@ views:
                 row:
                   entity: select.cycle_app_intercourse_ending
                   name: How did things end?
-              - entity: select.cycle_app_intercourse_execution
-                name: Execution
-              - entity: select.cycle_app_intercourse_raw
-                name: Did you go RAW
+              - type: conditional
+                conditions:
+                  - entity: select.cycle_app_intercourse_type
+                    state_not: MSolo
+                row:
+                  entity: select.cycle_app_intercourse_execution
+                  name: Execution
+              - type: conditional
+                conditions:
+                  - entity: select.cycle_app_intercourse_type
+                    state_not: MSolo
+                row:
+                  entity: select.cycle_app_intercourse_raw
+                  name: Did you go RAW
               - type: conditional
                 conditions:
                   - entity: select.cycle_app_intercourse_raw
                     state: 'Yes'
+                  - entity: select.cycle_app_intercourse_type
+                    state_not: MSolo
                 row:
                   entity: select.cycle_app_intercourse_creampie
                   name: Did you make a nice Creampie?
@@ -891,6 +905,8 @@ views:
                 conditions:
                   - entity: select.cycle_app_intercourse_raw
                     state: Partially
+                  - entity: select.cycle_app_intercourse_type
+                    state_not: MSolo
                 row:
                   entity: select.cycle_app_intercourse_creampie
                   name: Did you make a nice Creampie?

@@ -203,7 +203,7 @@ custom_fields:
           </circle>`;
         // Ovulation marker
         const aOv = ang(ovuD) + (360 / total) / 2;
-        const [ox, oy] = pt(aOv, r);
+        const [ox, oy] = pt(aOv, r);
         const ovMark = `
                   <defs>
                     <radialGradient id="cr-egg-in" cx="0.4" cy="0.35" r="0.8">
@@ -233,7 +233,17 @@ custom_fields:
             <circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="8" fill="#3b82f6" stroke="#fff" stroke-width="3"/>
           </g>`;
         // Fertility score pips (0-10)
+        // Potent-o-meter: probable next load (0-5 ml) as a gauge bar above the fertility pips
+        const potId = Object.keys(states).find(k => /^sensor\..*potent_o_meter$/.test(k));
+        const potMl = potId ? Math.max(0, Math.min(5, num(get(potId), 0))) : null;
         let pips = '';
+        let mlTxt = '';
+        if (potMl !== null) {
+          const bx = cx - 45, bw = 90;
+          mlTxt = ' \u00b7 ' + potMl.toFixed(1) + ' ml';
+          pips += `<rect x="${bx}" y="${cy + 42}" width="${bw}" height="4" rx="2" fill="${variables.pip_off_color}"/>
+                   <rect x="${bx}" y="${cy + 42}" width="${(bw * potMl / 5).toFixed(1)}" height="4" rx="2" fill="url(#cr-load)"/>`;
+        }
         const lit = Math.max(0, Math.min(10, Math.round(score)));
         const pulseDur = variables.pulse_fast + (10 - lit) / 9 * (variables.pulse_slow - variables.pulse_fast);
         const pMin = variables.pulse_min_opacity, pMax = variables.pulse_max_opacity;
@@ -261,6 +271,7 @@ custom_fields:
             <linearGradient id="cr-follicular" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8cc0ff"/><stop offset="1" stop-color="#4f8df0"/></linearGradient>
             <linearGradient id="cr-fertile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e879f9"/><stop offset="1" stop-color="#9333ea"/></linearGradient>
             <linearGradient id="cr-luteal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#86efac"/><stop offset="1" stop-color="#4caf50"/></linearGradient>
+            <linearGradient id="cr-load" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#fff7ed"/></linearGradient>
             <linearGradient id="cr-pre" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde68a"/><stop offset="1" stop-color="#d4a017"/></linearGradient>
           </defs>
           <g>${seg}${fert}</g>
@@ -272,7 +283,7 @@ custom_fields:
           <text x="${cx}" y="${cy + 14}" text-anchor="middle" font-size="46" font-weight="700" fill="#fff">${rawDay}</text>
           <text x="${cx}" y="${cy + 34}" text-anchor="middle" font-size="14" font-weight="600" fill="${phaseColor}">${phase}</text>
           ${pips}
-          <text x="${cx}" y="${cy + 72}" text-anchor="middle" font-size="10" fill="#a898b8">${fertility} fertility</text>
+          <text x="${cx}" y="${cy + 72}" text-anchor="middle" font-size="10" fill="#a898b8">${fertility} fertility${mlTxt}</text>
           <text x="${cx}" y="${S - 6}" text-anchor="middle" font-size="12" fill="#d9cfe6">${sub}</text>
         </svg>`;
       })();
