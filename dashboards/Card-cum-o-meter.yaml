@@ -1,5 +1,5 @@
 # Requires button-card (HACS). Add via Edit > Add card > Manual.
-# Cum-o-Meter: estimated ml from every logged intercourse.
+# Cum-o-Meter: estimated ml from every logged intercourse and MSolo session.
 # The estimate is playful, not medical: 2-5 ml per entry, based on rest time since the previous intercourse (60%)
 # and closeness to ovulation (40%). The big number is the estimated total for the current calendar year.
 type: custom:button-card

@@ -249,7 +249,7 @@ class CycleManager:
         return events
 
     def volume_entries(self, mode: str) -> list[dict[str, Any]]:
-        """Estimated ml per event as [{"date", "ml"}]; mode is "creampie", "all" or "solo".
+        """Estimated ml per event as [{"date", "ml"}]; mode is "creampie" (intercourse only), "all" (intercourse + solo) or "solo".
 
         Rest time always counts from the previous event of any kind.
         """
@@ -259,14 +259,16 @@ class CycleManager:
         for ts, solo, r in self._events():
             hours = None if prev is None else (ts - prev).total_seconds() / 3600
             prev = ts
-            if mode == "solo":
-                if not solo:
+            if solo:
+                if mode == "creampie":
                     continue
-                cd = 0
+                day = ts.date()
+                past = [d for d in self.periods if d <= day]
+                cd = engine.compute(past, self.luteal, day).cycle_day if past else 0
             else:
-                if solo:
-                    continue
-                if mode == "creampie" and r.get("intercourse_creampie") not in ("Yes", "Partially"):
+                if mode in ("solo", "creampie") and (
+                    mode == "solo" or r.get("intercourse_creampie") not in ("Yes", "Partially")
+                ):
                     continue
                 try:
                     cd = int(r.get("cycle_day", 0))
