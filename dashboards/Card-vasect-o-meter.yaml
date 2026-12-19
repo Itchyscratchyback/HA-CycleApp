@@ -1,0 +1,79 @@
+# Requires button-card (HACS). Add via Edit > Add card > Manual.
+# Vasect-o-Meter: counts every logged F2M, Together and MSolo event (the loads that clear out the cache after a vasectomy).
+# Set vasectomy_date (YYYY-MM-DD) to count only from that day; leave empty to count everything. The tube overflows past 60.
+# Playful tracker, not medical: always confirm with a semen test.
+type: custom:button-card
+triggers_update: all
+show_icon: false
+show_state: false
+show_name: false
+variables:
+  vasectomy_date: ''
+  label: VASECT-O-METER
+  background: '#1c1226'
+  text_color: '#d9cfe6'
+  target: 60
+styles:
+  card:
+    - background: '[[[ return variables.background; ]]]'
+    - border-radius: 16px
+    - padding: 12px
+    - box-shadow: none
+  grid:
+    - grid-template-areas: '"pts"'
+    - grid-template-columns: 1fr
+custom_fields:
+  pts: |
+    [[[
+      const vId = Object.keys(states).find(k => /^sensor\..*vasect_o_meter$/.test(k));
+      const vEnt = states[vId];
+      const since = variables.vasectomy_date ? String(variables.vasectomy_date) : '';
+      const vTs = (vEnt && vEnt.attributes && vEnt.attributes.timestamps) || [];
+      const n = vEnt ? vTs.filter(t => !since || String(t).slice(0, 10) >= since).length : 0;
+      const tc = variables.text_color;
+      const yv = (v) => 266 - 232 * Math.min(v, 60) / 60;
+      const over = n > 60;
+      const liqTop = n <= 0 ? 290 : (over ? 24 : yv(n));
+      const glass = 'M30 24 V259 A12 12 0 0 0 54 259 V24';
+      let marks = '';
+      for (const v of [1, 10, 20, 30, 40, 50, 60]) {
+        const y = yv(v).toFixed(1);
+        marks += `<line x1="22" y1="${y}" x2="30" y2="${y}" stroke="${tc}" stroke-width="1.4"/><text x="19" y="${(yv(v) + 3).toFixed(1)}" font-size="9" text-anchor="end" fill="${tc}">${v}</text>`;
+      }
+      for (const v of [5, 15, 25, 35, 45, 55]) {
+        const y = yv(v).toFixed(1);
+        marks += `<line x1="25" y1="${y}" x2="30" y2="${y}" stroke="${tc}" stroke-opacity=".7" stroke-width="1"/>`;
+      }
+      const drips = over ? [0, 1, 2].map(i => `<rect x="${55 + i * 2}" y="24" width="1.8" height="10" rx="1" fill="#f0c36a"><animate attributeName="y" values="24;260" dur="${(2.2 + i * 0.7).toFixed(1)}s" begin="${(i * 0.5).toFixed(1)}s" repeatCount="indefinite"/><animate attributeName="opacity" values="1;1;0" dur="${(2.2 + i * 0.7).toFixed(1)}s" begin="${(i * 0.5).toFixed(1)}s" repeatCount="indefinite"/></rect>`).join('') +
+        `<path d="M30 24 Q42 8 54 24 Z" fill="#fdf2c4" opacity=".95"><animate attributeName="d" values="M30 24 Q42 8 54 24 Z;M30 24 Q42 13 54 24 Z;M30 24 Q42 8 54 24 Z" dur="2s" repeatCount="indefinite"/></path>` : '';
+      const bubbles = n > 0 ? [0, 1, 2].map(i => `<circle cx="${36 + i * 6}" cy="268" r="1.4" fill="#fff" opacity=".6"><animate attributeName="cy" values="268;${(liqTop + 4).toFixed(1)}" dur="${(2.6 + i * 0.8).toFixed(1)}s" begin="${i * 0.6}s" repeatCount="indefinite"/></circle>`).join('') : '';
+      const tube = `
+        <svg viewBox="0 0 70 300" width="70" height="300">
+          <defs>
+            <linearGradient id="vt-liq" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf2c4"/><stop offset="1" stop-color="#e8a93c"/></linearGradient>
+            <clipPath id="vt-clip"><path d="${glass} Z"/></clipPath>
+          </defs>
+          <g clip-path="url(#vt-clip)">
+            <rect x="28" y="${liqTop.toFixed(1)}" width="28" height="${(290 - liqTop).toFixed(1)}" fill="url(#vt-liq)" opacity=".92"/>
+            ${bubbles}
+          </g>
+          <path d="M32 40 V250" stroke="#fff" stroke-opacity=".25" stroke-width="2" stroke-linecap="round"/>
+          <path d="${glass}" fill="none" stroke="${tc}" stroke-width="2" stroke-linecap="round"/>
+          <path d="M26 24 H58" stroke="${tc}" stroke-width="2.4" stroke-linecap="round"/>
+          ${marks}${drips}
+          <text x="42" y="292" font-size="14" font-weight="700" text-anchor="middle" fill="${over ? '#f0c36a' : tc}">${n}${over ? '+' : ''}</text>
+        </svg>`;
+      if (!vEnt) return `<div style="color:${tc};font-size:12px">Sensor *_vasect_o_meter not found - update Cycle App and restart HA</div>`;
+      const status = n >= 60 ? 'Cache cleared' : n >= 40 ? 'Almost clear' : n >= 20 ? 'Getting there' : 'Still stocked';
+      const left = Math.max(0, 60 - n);
+      return `
+      <div style="display:flex;align-items:center;gap:16px;color:${tc}">
+        ${tube}
+        <div style="flex:1">
+          <div style="font-size:11px;letter-spacing:3px;opacity:.75">${variables.label}</div>
+          <div style="font-size:34px;font-weight:700;color:#f0c36a;line-height:1.1">${n} <span style="font-size:16px">loads</span></div>
+          <div style="font-size:14px;font-weight:600">${status}</div>
+          <div style="font-size:12px;opacity:.85">${left > 0 ? left + ' to go to 60' : 'Past 60: overflowing'}${since ? ' &middot; since ' + since : ''}</div>
+        </div>
+      </div>`;
+    ]]]

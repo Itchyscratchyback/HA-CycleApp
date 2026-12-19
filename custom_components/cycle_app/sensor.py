@@ -255,6 +255,21 @@ class VolumeSensor(CycleEntity, SensorEntity):
             "entries": rows[-50:],
         }
 
+class VasectSensor(CycleEntity, SensorEntity):
+    """Number of logged F2M, Together and MSolo events; the card filters them by vasectomy date."""
+
+    _attr_icon = "mdi:test-tube"
+    _unrecorded_attributes = frozenset({"timestamps"})
+
+    @property
+    def native_value(self) -> int:
+        return len(self.manager.vasect_timestamps())
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        return {"timestamps": self.manager.vasect_timestamps()}
+
+
 class PotentSensor(CycleEntity, SensorEntity):
     """Probable size of the next load in ml (2-5), growing with rest time."""
 
@@ -330,6 +345,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         VolumeSensor(manager, entry, "Cum-o-Meter", "cum_o_meter", "all", "mdi:beaker-outline"),
         VolumeSensor(manager, entry, "Solo-o-Meter", "solo_o_meter", "solo", "mdi:hand-back-right"),
         PotentSensor(manager, entry, "Potent-o-Meter", "potent_o_meter"),
+        VasectSensor(manager, entry, "Vasect-o-Meter", "vasect_o_meter"),
         PointsSensor(manager, entry, "Bamboo Score", "bamboo_score", "bamboo", "mdi:bamboo"),
         PointsSensor(manager, entry, "Viking Points", "viking_points", "viking", "mdi:sail-boat"),
         PointsSensor(manager, entry, "Rabbit Score", "rabbit_score", "rabbit", "mdi:rabbit"),

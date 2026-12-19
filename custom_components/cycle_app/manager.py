@@ -277,6 +277,15 @@ class CycleManager:
             out.append({"date": ts.date().isoformat(), "ml": engine.ejaculate_ml(hours, cd, ov_day)})
         return out
 
+    def vasect_timestamps(self) -> list[str]:
+        """Moments of every F2M, Together and MSolo log, oldest first."""
+        out = [
+            ts.strftime("%Y-%m-%dT%H:%M:%S")
+            for ts, solo, r in self._events()
+            if solo or r.get("intercourse_type") in ("F2M", "Together")
+        ]
+        return out
+
     def hours_since_last_event(self) -> float | None:
         events = self._events()
         if not events:
